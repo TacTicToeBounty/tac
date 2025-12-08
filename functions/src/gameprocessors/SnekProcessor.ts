@@ -183,12 +183,29 @@ export class SnekProcessor extends GameProcessor {
         newSnakes[playerID] = [...playerPieces[playerID]]
       })
 
+    const baseBlockedPositions = this.collectBlockedPositions(
+      this.gameSetup.boardWidth,
+      this.gameSetup.boardHeight,
+      playerPieces,
+      food,
+      [],
+      terrain,
+      walls,
+    )
+
+    const newHazards = this.repositionHazards(
+      hazards,
+      baseBlockedPositions,
+      this.gameSetup.boardWidth,
+      this.gameSetup.boardHeight,
+    )
+
     return {
       boardWidth,
       boardHeight,
       newSnakes,
       newFood: [...food],
-      newHazards: [...hazards],
+      newHazards,
       walls,
       terrain: [...terrain],
       newPlayerHealth: { ...playerHealth },
@@ -552,6 +569,43 @@ export class SnekProcessor extends GameProcessor {
     return occupiedPositions
   }
 
+  private repositionHazards(
+    hazards: number[],
+    blockedPositions: Set<number>,
+    boardWidth: number,
+    boardHeight: number,
+  ): number[] {
+    const occupied = new Set(blockedPositions)
+    const totalCells = boardWidth * boardHeight
+    const repositionedHazards: number[] = []
+
+    hazards.forEach((hazardPosition) => {
+      if (
+        hazardPosition >= 0 &&
+        hazardPosition < totalCells &&
+        !occupied.has(hazardPosition)
+      ) {
+        repositionedHazards.push(hazardPosition)
+        occupied.add(hazardPosition)
+        return
+      }
+
+      const newPosition = this.findNearestFreePosition(
+        hazardPosition,
+        occupied,
+        boardWidth,
+        boardHeight,
+      )
+
+      if (newPosition !== null) {
+        repositionedHazards.push(newPosition)
+        occupied.add(newPosition)
+      }
+    })
+
+    return repositionedHazards
+  }
+
   private generateTerrain(
     boardWidth: number,
     boardHeight: number,
@@ -771,6 +825,40 @@ export class SnekProcessor extends GameProcessor {
     }
 
     return freePositions
+  }
+
+  private findNearestFreePosition(
+    startPosition: number,
+    occupied: Set<number>,
+    boardWidth: number,
+    boardHeight: number,
+  ): number | null {
+    if (boardWidth <= 0 || boardHeight <= 0) return null
+
+    const totalCells = boardWidth * boardHeight
+    const clampedStart = Math.min(Math.max(startPosition, 0), totalCells - 1)
+
+    const visited = new Set<number>([clampedStart])
+    const queue: number[] = [clampedStart]
+
+    while (queue.length > 0) {
+      const current = queue.shift() as number
+
+      if (!occupied.has(current)) {
+        return current
+      }
+
+      this.getAdjacentIndices(current, boardWidth, boardHeight).forEach(
+        (neighbor) => {
+          if (!visited.has(neighbor)) {
+            visited.add(neighbor)
+            queue.push(neighbor)
+          }
+        },
+      )
+    }
+
+    return null
   }
 
   private generateStartingPositions(): { x: number; y: number }[] {

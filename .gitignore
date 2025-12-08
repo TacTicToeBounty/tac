@@ -27,3 +27,6 @@ go.work.sum
 firebase-debug.log
 firestore-debug.log
 attached_assets/
+
+# Firebase local cache
+.firebase/
